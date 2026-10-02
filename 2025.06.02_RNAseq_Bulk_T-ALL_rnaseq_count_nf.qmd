@@ -121,6 +121,8 @@ sudo rclone copy --http-url https://ftp.ebi.ac.uk :http:/pub/databases/gencode/G
 ```
 
 ```{r}
+#| eval: false
+
 species <- "Homo_sapiens"
 # https://www.gencodegenes.org/human/releases.html
 # gencode v48 corresponds to ensembl v114
@@ -140,9 +142,7 @@ head(mart_filt)
 # Biotypes available 
 
 # artifact,IG_C_gene,IG_C_pseudogene,IG_D_gene,IG_J_gene,IG_J_pseudogene,IG_pseudogene,IG_V_gene,IG_V_pseudogene,lncRNA,miRNA,misc_RNA,Mt_rRNA,Mt_tRNA,nonsense_mediated_decay,non_stop_decay,processed_pseudogene,processed_transcript,protein_coding,protein_coding_CDS_not_defined,protein_coding_LoF,pseudogene,retained_intron,ribozyme,rRNA,rRNA_pseudogene,scaRNA,snoRNA,snRNA,sRNA,TEC,transcribed_processed_pseudogene,transcribed_unitary_pseudogene,transcribed_unprocessed_pseudogene,translated_processed_pseudogene,TR_C_gene,TR_D_gene,TR_J_gene,TR_J_pseudogene,TR_V_gene,TR_V_pseudogene,unitary_pseudogene,unprocessed_pseudogene,vault_RNA
-```
 
-```{r}
 rRNAs <- biomaRt::getBM(values=c("rRNA", "rRNA_pseudogene","Mt_rRNA","ribozyme"),
                filters="biotype", 
                attributes=c("chromosome_name","exon_chrom_start",
@@ -297,25 +297,25 @@ OUTDIR="$HOME/github_repos/2025-07-18_RNAseq_Bulk_T-ALL_quant/data/rnaseq_quant"
 mkdir $OUTDIR
 ```
 
-```{r}
-PREFIX <- "2025-06-02_RNAseq_Bulk_T-ALL"
-```
 
 # Sample Metadata
 
-Please note that the name of the fastq files will be similar to the following: "12_3456_Dnase_BM_S78_L001_R1_001.fastq", where
-"12" --> 'progressive number' of the sample
-"3456" --> last 4 numbers of the 'easytrack_code_at_diagnosis'; when 'easytrack_code_at_diagnosis' is not available, last 4 numbers of the 'aieop_patient_id'
-
 ```{r}
-sample_info <- read.table(file.path(Sys.getenv("HOME"),"github_repos/2025.06.02_RNAseq_Bulk_T-ALL/data/metadata/2025.06.03_T-ALL_samples_forJenny_rnaseq_libraries_cleaned.tsv"),
-                          sep = "\t",
-                          header = TRUE)
+PREFIX <- "2025-06-02_RNAseq_Bulk_T-ALL"
+
+# shared metadata path 
+shared_metadata <- "/mnt/network_drives/storage-bioinfo_labq/0002_ngs_metadata/quintarelli_c/benini_f/T-ALL"
+
+# update prefix only on the sample metadata.
+META_PREFIX <- "2026-10-02_AIEOP-BFM_T-ALL"
 
 
-head(sample_info)
-dim(sample_info)
+sample_anno <- readr::read_tsv(file.path(shared_metadata, glue("{META_PREFIX}_libraries_sample_annots.tsv")))
+
+head(sample_anno)
+dim(sample_anno) # 186  89
 ```
+
 
 ## Concatenate Fastq Files 
 
@@ -459,6 +459,47 @@ OUTDIR=""
 #hq submit --each-line=bin/inputs.txt --array=X,Y,Z bin/hq_compute.sh
 ```
 
+### Batch 3 
+
+```{r}
+concat_fq_dirs <- dir("/mnt/bioinformatics/2026-09-29_WTS_T-ALL_batch3_project", pattern = "concatenated", full.names = TRUE) |> 
+    grep("Undeter|BCL|Extra|ICA", x = _, invert = TRUE, value = TRUE)
+
+head(concat_fq_dirs)
+length(concat_fq_dirs) #62
+```
+
+```{r}
+fastqs <- purrr::map(.x = concat_fq_dirs, .f = dir, pattern = "*.fastq.gz", full.names = TRUE) |> 
+    unlist() |> 
+    tibble(concatenated_fastq_path = _) |> 
+    mutate(fastq_id = basename(concatenated_fastq_path) |> 
+               gsub("^(.+)_R.+", "\\1", x = _)) |> 
+    mutate(progressive_number = case_when(
+        fastq_id == "118" | fastq_id == "170" ~ glue("{fastq_id}r"),
+        fastq_id == "TALL1-Dnase" ~ "1.3",
+        fastq_id ==  "13-Dnase" | fastq_id ==  "14-Dnase" ~ gsub("-Dnase", ".3", fastq_id), 
+        TRUE ~ fastq_id
+    ), 
+    single_end = FALSE,
+    read = gsub("^.+(R[12])\\.fastq.+", "\\1",basename(concatenated_fastq_path) ))
+
+dim(fastqs)
+
+table(fastqs$progressive_number %in% sample_anno$progressive_number) # OK TRUE
+
+fastqs_manifest <- fastqs |> 
+    inner_join(select(sample_anno, progressive_number:aieop_patient_id), 
+              by = "progressive_number")
+
+head(fastqs_manifest)
+tail(fastqs_manifest)
+dim(fastqs_manifest)
+
+# readr::write_csv(fastqs_manifest, file.path("data/metadata/{PREFIX}_batch3_fastq_manifest.csv"))
+```
+
+
 
 ## Sample Sheet 
 
@@ -472,11 +513,11 @@ DESCRIPTION_HEADER <- c("# column r1 : the absolute or relative filepath for the
 # column single_end : boolean [true/false] if the data is single-end or paired-end.
 id,r1,r2,single_end")
 
-SAMPLE_SHEET <- glue("data/sample_sheets/{PREFIX}_sample_sheet_batch2.csv")
+SAMPLE_SHEET <- glue("data/sample_sheets/{PREFIX}_sample_sheet_batch3.csv")
 
 cat(DESCRIPTION_HEADER, file = SAMPLE_SHEET, sep = "\n")
 
-sample_sheet <- fqs_manifest %>% 
+sample_sheet <- fastqs_manifest %>% 
   select(id = sample_id,
           read,
           single_end,
@@ -515,7 +556,8 @@ tmux
 source venv/bin/activate
 #./main_run.sh 2025.06.02_RNAseq_Bulk_T-ALL_V1
 #./main_run.sh 2025.06.02_RNAseq_Bulk_T-ALL_V2
-./main_run.sh 2025.06.02_RNAseq_Bulk_T-ALL_batch2
+#./main_run.sh 2025.06.02_RNAseq_Bulk_T-ALL_batch2
+./main_run.sh 2025.06.02_RNAseq_Bulk_T-ALL_batch3
 ```
 
 # Computational Resources

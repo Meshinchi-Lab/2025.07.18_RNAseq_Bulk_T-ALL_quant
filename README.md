@@ -7,13 +7,9 @@ Bulk RNA-seq quantification pipeline with STAR and Subread FeatureCounts.
 
 ### Exploratory Data Analysis (EDA) 
 
-Genomic characterization of primary pediatric T-ALL samples are diagnosis and relapse. There were 51 Patient samples used in bulk illumina whole transcriptome sequencing (RNA-seq) and 8 patient samples used in Nanopore long-read whole genome sequencing (WGS) to identify gene fusions and non-coding variants leading to disease progression and relapse. 
+We are investigating primary pediatric T-ALL samples at diagnosis. We have patient samples that underwent bulk illumina whole transcriptome sequencing (RNA-seq) and Nanopore long-read whole genome sequencing (WGS) to identify gene fusions and non-coding variants, which will be used to classify patients into high and low risk cohorts using a combination of genomic characteristics and gene expression markers. We are working to identify and prioritize non-coding structural variants from the WGS dataset. 
 
-we sequenced with the following info: - date of birth and diagnosis - the tumor specimen that was used
-for sequencing (BM/PB), - immunophenotype (ETP/non-ETP and EGIL class) -
-known information from cytogenetics, FISH and results from other
-molecular tests, when available. - the quality of the RNA extracted (we
-have RINe for these samples, calculated from TapeStation assay)
+Accompanying WGS analysis found [here](https://github.com/Meshinchi-Lab/2025.07.24_WGS_Nanopore_T-ALL)
 
 
 Author: Jenny Leopoldina Smith
