@@ -32,7 +32,7 @@ Our library prep uses random hexamers for cDNA synthesis.
 
 we've used (our RNA input was 100 ng): 
 
-100 bp, paired-end, strand specific, total RNA Illumina Kit
+100 bp, paired-end, strand specific, total RNA Illumina Kit, Ligation with Ribo-Zero Plus
 
 
 * https://support.illumina.com/content/dam/illumina-support/documents/documentation/chemistry_documentation/illumina_prep/RNA/illumina-stranded-total-rna-prep-reference-guide-1000000124514-02.pdf 
